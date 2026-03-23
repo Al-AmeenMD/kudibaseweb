@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+  MOBILE_MONEY
+  POS
+  PAY_LATER
+}
+
+enum DebtStatus {
+  OPEN
+  PARTIAL
+  PAID
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUST
+}
+
+model User {
+  id           String  @id @default(cuid())
+  supabaseUid  String  @unique
+  name         String
+  email        String  @unique
+  role         UserRole
+  isActive     Boolean @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  sales        Sale[]
+  businessProfile BusinessProfile?
+}
+
+model Product {
+  id               String          @id @default(cuid())
+  name             String
+  sku              String          @unique
+  price            Decimal         @db.Decimal(10, 2)
+  quantityInStock  Int
+  lowStockThreshold Int
+
+  saleItems        SaleItem[]
+  stockMovements   StockMovement[]
+}
+
+model Sale {
+  id            String        @id @default(cuid())
+  userId        String
+  customerName  String?
+  customerPhone String?
+  paymentMethod PaymentMethod
+  totalAmount   Decimal       @db.Decimal(10, 2)
+  createdAt     DateTime      @default(now())
+
+  user          User          @relation(fields: [userId], references: [id])
+  items         SaleItem[]
+  receipt       Receipt?
+  debt          Debt?
+}
+
+model SaleItem {
+  id               String   @id @default(cuid())
+  saleId           String
+  productId        String
+  quantity         Int
+  unitPriceSnapshot Decimal @db.Decimal(10, 2)
+  lineTotal        Decimal  @db.Decimal(10, 2)
+
+  sale             Sale     @relation(fields: [saleId], references: [id])
+  product          Product  @relation(fields: [productId], references: [id])
+}
+
+model Debt {
+  id           String       @id @default(cuid())
+  saleId       String?      @unique
+  customerName String
+  phone        String?
+  amountTotal  Decimal      @db.Decimal(10, 2)
+  amountPaid   Decimal      @db.Decimal(10, 2)
+  balance      Decimal      @db.Decimal(10, 2)
+  status       DebtStatus
+  dueDate      DateTime?
+  createdAt    DateTime     @default(now())
+
+  payments     DebtPayment[]
+  sale         Sale?        @relation(fields: [saleId], references: [id])
+}
+
+model DebtPayment {
+  id        String   @id @default(cuid())
+  debtId    String
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  note      String?
+
+  debt      Debt     @relation(fields: [debtId], references: [id])
+}
+
+model StockMovement {
+  id        String            @id @default(cuid())
+  productId String
+  type      StockMovementType
+  quantity  Int
+  note      String?
+  createdAt DateTime          @default(now())
+
+  product   Product           @relation(fields: [productId], references: [id])
+}
+
+model Receipt {
+  id            String   @id @default(cuid())
+  saleId        String   @unique
+  receiptNumber String   @unique
+  createdAt     DateTime @default(now())
+
+  sale          Sale     @relation(fields: [saleId], references: [id])
+}
+
+model BusinessProfile {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  businessName  String
+  ownerName     String?
+  phone         String?
+  email         String?
+  address       String?
+  bankName      String?
+  accountName   String?
+  accountNumber String?
+  logoUrl       String?
+  reminderMessage String?
+
+  user          User    @relation(fields: [userId], references: [id])
+}
