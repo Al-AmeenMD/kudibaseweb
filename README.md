@@ -64,7 +64,7 @@ KudiBaseWeb/
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/KudiBaseWeb.git
+git clone https://github.com/Al-AmeenMD/KudiBaseWeb.git
 cd KudiBaseWeb
 ```
 
