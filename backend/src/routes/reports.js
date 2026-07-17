@@ -25,35 +25,36 @@ router.get("/sales-summary", async (req, res, next) => {
       ? baseWhere
       : { ...baseWhere, userId: req.user?.userId };
 
-    const sales = await prisma.sale.findMany({
-      where,
-      select: {
-        id: true,
-        totalAmount: true,
-        paymentMethod: true,
-        customerName: true,
-        createdAt: true
-      }
-    });
-
     const debtsWhere = role === "ADMIN" && !forceSelf
       ? baseWhere
       : { ...baseWhere, sale: { userId: req.user?.userId } };
-    const debts = await prisma.debt.findMany({
-      where: debtsWhere,
-      select: { balance: true }
-    });
 
-    const items = await prisma.saleItem.findMany({
-      where: { sale: where },
-      select: {
-        productId: true,
-        quantity: true,
-        lineTotal: true,
-        product: { select: { name: true } },
-        sale: { select: { createdAt: true } }
-      }
-    });
+    const [sales, debts, items] = await Promise.all([
+      prisma.sale.findMany({
+        where,
+        select: {
+          id: true,
+          totalAmount: true,
+          paymentMethod: true,
+          customerName: true,
+          createdAt: true
+        }
+      }),
+      prisma.debt.findMany({
+        where: debtsWhere,
+        select: { balance: true }
+      }),
+      prisma.saleItem.findMany({
+        where: { sale: where },
+        select: {
+          productId: true,
+          quantity: true,
+          lineTotal: true,
+          product: { select: { name: true } },
+          sale: { select: { createdAt: true } }
+        }
+      })
+    ]);
 
     const totals = {
       totalSales: 0,

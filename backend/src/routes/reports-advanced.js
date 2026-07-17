@@ -31,34 +31,49 @@ router.get("/advanced", async (req, res, next) => {
       ? baseWhere
       : { ...baseWhere, userId: req.user?.userId };
 
-    const sales = await prisma.sale.findMany({
-      where: rangeWhere,
-      select: {
-        id: true,
-        totalAmount: true,
-        paymentMethod: true,
-        customerName: true,
-        createdAt: true
-      }
-    });
-
-    const items = await prisma.saleItem.findMany({
-      where: { sale: rangeWhere },
-      select: {
-        productId: true,
-        quantity: true,
-        sale: { select: { createdAt: true } },
-        product: { select: { name: true, quantityInStock: true } }
-      }
-    });
-
     const debtsWhere = role === "ADMIN" && !forceSelf
       ? baseWhere
       : { ...baseWhere, sale: { userId: req.user?.userId } };
-    const debts = await prisma.debt.findMany({
-      where: debtsWhere,
-      include: { payments: true }
-    });
+
+    const forecastDays = Math.max(1, Number(forecastWindow) || 7);
+    const forecastStart = new Date();
+    forecastStart.setDate(forecastStart.getDate() - forecastDays);
+
+    const [sales, items, debts, recentSales, products] = await Promise.all([
+      prisma.sale.findMany({
+        where: rangeWhere,
+        select: {
+          id: true,
+          totalAmount: true,
+          paymentMethod: true,
+          customerName: true,
+          createdAt: true
+        }
+      }),
+      prisma.saleItem.findMany({
+        where: { sale: rangeWhere },
+        select: {
+          productId: true,
+          quantity: true,
+          sale: { select: { createdAt: true } },
+          product: { select: { name: true, quantityInStock: true } }
+        }
+      }),
+      prisma.debt.findMany({
+        where: debtsWhere,
+        include: { payments: true }
+      }),
+      prisma.sale.findMany({
+        where: {
+          createdAt: { gte: forecastStart },
+          ...(role === "ADMIN" && !forceSelf ? {} : { userId: req.user?.userId })
+        },
+        select: { totalAmount: true, paymentMethod: true }
+      }),
+      prisma.product.findMany({
+        select: { id: true, name: true, quantityInStock: true }
+      })
+    ]);
 
     const repeatMap = new Map();
     const lastPurchase = new Map();
@@ -106,16 +121,7 @@ router.get("/advanced", async (req, res, next) => {
       }
     }
 
-    const forecastDays = Math.max(1, Number(forecastWindow) || 7);
-    const forecastStart = new Date();
-    forecastStart.setDate(forecastStart.getDate() - forecastDays);
-    const recentSales = await prisma.sale.findMany({
-      where: {
-        createdAt: { gte: forecastStart },
-        ...(role === "ADMIN" && !forceSelf ? {} : { userId: req.user?.userId })
-      },
-      select: { totalAmount: true, paymentMethod: true }
-    });
+
 
     let recentRevenue = 0;
     let recentDue = 0;
@@ -149,9 +155,7 @@ router.get("/advanced", async (req, res, next) => {
     }
 
     const deadStock = [];
-    const products = await prisma.product.findMany({
-      select: { id: true, name: true, quantityInStock: true }
-    });
+
 
     for (const product of products) {
       if (product.quantityInStock <= 0) continue;

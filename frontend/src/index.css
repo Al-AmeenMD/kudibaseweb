@@ -72,11 +72,13 @@ body {
 .kb-title {
   font-size: 2rem;
   font-weight: 600;
+  color: var(--kb-text);
 }
 
 .kb-subtitle {
   font-size: 1.25rem;
   font-weight: 600;
+  color: var(--kb-text);
 }
 
 .kb-button {
@@ -109,6 +111,13 @@ body {
   border-radius: 9999px;
   background: var(--kb-primary-100);
   color: var(--kb-primary-600);
+  font-weight: 600;
+}
+
+.kb-badge-rose {
+  border-radius: 9999px;
+  background: #ffe4e6;
+  color: #e11d48;
   font-weight: 600;
 }
 

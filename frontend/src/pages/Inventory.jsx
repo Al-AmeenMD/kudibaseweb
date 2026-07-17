@@ -152,15 +152,39 @@ export default function Inventory() {
   });
 
   const products = productsQuery.data || [];
-  const filteredProducts = useMemo(() => {
+
+  const [availableProducts, outOfStockProducts] = useMemo(() => {
+    const available = [];
+    const outOfStock = [];
+    products.forEach((p) => {
+      if (Number(p.quantityInStock || 0) <= 0) {
+        outOfStock.push(p);
+      } else {
+        available.push(p);
+      }
+    });
+    return [available, outOfStock];
+  }, [products]);
+
+  const filteredAvailable = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return products;
-    return products.filter((product) =>
+    if (!term) return availableProducts;
+    return availableProducts.filter((product) =>
       [product.name, product.sku].some((value) =>
         value?.toLowerCase().includes(term)
       )
     );
-  }, [products, search]);
+  }, [availableProducts, search]);
+
+  const filteredOutOfStock = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return outOfStockProducts;
+    return outOfStockProducts.filter((product) =>
+      [product.name, product.sku].some((value) =>
+        value?.toLowerCase().includes(term)
+      )
+    );
+  }, [outOfStockProducts, search]);
 
   const inventoryValue = useMemo(() => {
     return products.reduce(
@@ -173,6 +197,7 @@ export default function Inventory() {
   const lowStockItems = useMemo(() => {
     return products.filter(
       (product) =>
+        product.quantityInStock > 0 &&
         product.quantityInStock <= product.lowStockThreshold
     );
   }, [products]);
@@ -324,7 +349,7 @@ export default function Inventory() {
       <section className="kb-surface shadow-sm">
         <div className="border-b border-slate-200 px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Products</h2>
+            <h2 className="text-lg font-semibold">Available Products</h2>
             <div className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 sm:w-72">
               <input
                 type="text"
@@ -349,19 +374,19 @@ export default function Inventory() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredProducts.length === 0 ? (
+              {filteredAvailable.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
                     className="px-6 py-8 text-center text-slate-500"
                   >
-                    {products.length === 0
-                      ? "No products yet."
-                      : "No matching products found."}
+                    {availableProducts.length === 0
+                      ? "No active products in stock."
+                      : "No matching active products found."}
                   </td>
                 </tr>
               ) : (
-                filteredProducts.map((product) => {
+                filteredAvailable.map((product) => {
                   const isLow =
                     product.quantityInStock <= product.lowStockThreshold;
                   return (
@@ -403,6 +428,82 @@ export default function Inventory() {
                               className="kb-button-outline px-3 py-1 text-xs"
                             >
                               Stock
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">Admin only</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="kb-surface shadow-sm">
+        <div className="border-b border-slate-200 px-6 py-4 bg-slate-50/50">
+          <h2 className="text-lg font-semibold text-rose-700">Finished Products (Out of Stock)</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead className="kb-table-head text-left text-xs uppercase tracking-wide">
+              <tr>
+                <th className="px-6 py-3">Name</th>
+                <th className="px-6 py-3">SKU</th>
+                <th className="px-6 py-3">Price</th>
+                <th className="px-6 py-3">Stock</th>
+                <th className="px-6 py-3">Status</th>
+                <th className="px-6 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredOutOfStock.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-6 py-8 text-center text-slate-500"
+                  >
+                    No out-of-stock products.
+                  </td>
+                </tr>
+              ) : (
+                filteredOutOfStock.map((product) => {
+                  return (
+                    <tr key={product.id} className="hover:bg-rose-50/20">
+                      <td className="px-6 py-4 font-medium text-slate-900">
+                        {product.name}
+                      </td>
+                      <td className="px-6 py-4 text-slate-500">
+                        {product.sku}
+                      </td>
+                      <td className="px-6 py-4">
+                        {formatMoney(product.price)}
+                      </td>
+                      <td className="px-6 py-4 text-rose-600 font-semibold">{product.quantityInStock}</td>
+                      <td className="px-6 py-4">
+                        <span className="kb-badge-rose px-3 py-1 text-xs">
+                          Out of stock
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        {isAdmin ? (
+                          <div className="inline-flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(product)}
+                              className="kb-button-outline px-3 py-1 text-xs"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openStock(product)}
+                              className="kb-button-outline px-3 py-1 text-xs"
+                            >
+                              Restock
                             </button>
                           </div>
                         ) : (

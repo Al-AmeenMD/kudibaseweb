@@ -154,7 +154,7 @@ export default function Records() {
   });
 
   const reportQuery = useQuery({
-    queryKey: ["sales-summary", rangeWindow],
+    queryKey: ["sales-summary", rangeWindow.start.toISOString(), rangeWindow.end.toISOString()],
     queryFn: async () => {
       try {
         const params = new URLSearchParams({
@@ -167,11 +167,18 @@ export default function Records() {
         const cached = await getSales();
         return buildOfflineSummary(cached, rangeWindow);
       }
-    }
+    },
+    placeholderData: (prev) => prev
   });
 
   const advancedQuery = useQuery({
-    queryKey: ["sales-advanced", rangeWindow, forecastWindow, deadStockWindow],
+    queryKey: [
+      "sales-advanced",
+      rangeWindow.start.toISOString(),
+      rangeWindow.end.toISOString(),
+      forecastWindow,
+      deadStockWindow
+    ],
     queryFn: async () => {
       try {
         const params = new URLSearchParams({
@@ -190,7 +197,8 @@ export default function Records() {
           deadStock: []
         };
       }
-    }
+    },
+    placeholderData: (prev) => prev
   });
 
   const sales = salesQuery.data || [];
